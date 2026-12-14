@@ -4,34 +4,107 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+- STEP 4 の `cloudfront_distribution_id`：`E2V15D0649OVNS`
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/2 401`
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-07T06:46:14.812000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 Using model: us.amazon.nova-lite-v1:0
+2026-12-07T06:46:16.568000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 Switching to the shared Bedrock role (temporary, for lecture 7): arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock
+2026-12-07T06:46:17.896000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 Bedrock response: {"output": {"message": {"content": [{"text": "こんにちは！今日はどんなことをお手伝いできますか？何か質問や話したいことがあれば、遠慮なく教えてくださいね。😊"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 3, "outputTokens": 31, "totalTokens": 34, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-07T06:46:17.898000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 REPORT RequestId: 005b3161-4581-4ee8-9e3e-ee306d50a58b  Duration: 4830.44 ms    Billed Duration: 5167 ms        Memory Size: 128 MB        Max Memory Used: 92 MB  Init Duration: 335.87 ms
+2026-12-07T06:47:15.991000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 Using model: us.amazon.nova-lite-v1:0
+2026-12-07T06:47:16.941000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 Bedrock response: {"output": {"message": {"content": [{"text": "そうですね、いい天気だと気分も晴れやかになりますよね！外に出て散歩したり、何か楽しいアクティビティをしたりするのもいいかもしれません。何か特別な計画はありますか？それとも、天気のいい日のおすすめの過ごし方について話したいですか？🌞🌳"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 46, "outputTokens": 75, "totalTokens": 121, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-07T06:47:16.943000+00:00 2026/12/07/[$LATEST]76f7bdc7eff645ddbe505952dc2083f8 REPORT RequestId: 193b22d7-0025-4e36-8ca2-95fd88c8cd7e  Duration: 969.55 ms     Billed Duration: 970 ms Memory Size: 128 MB        Max Memory Used: 92 MB
 ```
 
 - 気づき・疑問：
+  - `terraform.tfvars` の `allowed_emails` を1文字打ち間違えており、招待メールが届きませんでした。再送コマンドで `UserNotFoundException` が出たことで気づき、アドレスを直して plan を取り直しました。plan の最後の行は `Plan: 1 to add, 0 to change, 1 to destroy.` で、変わるのが `aws_cognito_user` だけであることを確かめてから apply しました。設定の誤りを、差分を読んでから安全に直せることを体験できました。
+  - 誤って同じ plan ファイルで apply を2回実行したところ、`Saved plan is stale` で止まりました。古い計画では二重に適用されない仕組みになっていると分かりました。
+  - 画面で測った応答時間は、1回目が6.55秒、2回目が2.15秒でした。ログを見ると、1回目は `Init Duration`（335.87 ms）に加えて、自分のアカウントの Bedrock が使えず共有のロールへ切り替える時間がかかっていました。2回目の Lambda の実行時間は約0.97秒で、画面での体感との差（約1.2秒）は通信や認証の確認にかかる時間だと考えました。
+  - 入力トークンが1回目の3から2回目は46に増えており、それまでの会話が毎回入力に含まれることを数字で確かめられました。
+  - 疑問1：会話の履歴は何往復まで入力に含められるのか。実測では1往復ごとに約120トークンが積み上がったので、20往復目の入力は約2,300トークン、20往復分の入力の合計は約22,800トークンになる計算です。上限に達する前に、履歴を切る・要約するなどの工夫がどの時点で必要になるのかを知りたいです。
+  - 疑問2：履歴が積み上がった状態で高価なモデルに切り替えると、履歴全体が高い単価で課金されるため、費用が急に増えると予想しました。逆に、最初は高性能なモデルで会話の形を作り、その後は廉価なモデルで続けた場合、費用と回答の質の兼ね合いがどうなるのかに興味があります。宿題の実装でモデルを変更する際に、同じ会話を続けて比べてみたいと考えています。
 
 ## 宿題
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：実装
+- やったこと：演習の STEP 1〜5 を行い、Terraform で初回デプロイをして、公開 URL でログイン・質問・ログを確かめました。ログイン前の API 呼び出しが 401 になることも確かめました。実装では、モデルを Nova Lite から Nova Micro に変えて差分を読み、再デプロイして結果を比べたあと、元に戻しました。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  - 動作：2026-12-07 06:46〜06:47（UTC）に2回質問しました。使ったモデルは `us.amazon.nova-lite-v1:0` です。トークン数は、1回目が入力3・出力31、2回目が入力46・出力75でした。Lambda の実行時間は、1回目が4,830.44 ms（Init Duration 335.87 ms）、2回目が969.55 msでした。1回目は共有の Bedrock のロールへ切り替えています。
+  - 公開範囲：画面の URL は、知っていれば誰でもログイン画面を表示できます。ログインできるのは `allowed_emails` に書いたアドレスだけで、画面からのサインアップはできません。API は Cognito のトークンが必要で、ログインしないと質問を送っても 401 が返り、Lambda は呼ばれません。
+  - 構成：`terraform state list` で確かめた 36 個のリソースを、役割ごとに整理しました（`data.` で始まる 8 行は参照のみで、作成したリソースではありません）。
+    - 画面の配信（CloudFront・2個）：`aws_cloudfront_distribution.website`、`aws_cloudfront_origin_access_control.website`
+    - 画面ファイルの保存（S3・8個）：`aws_s3_bucket.website`、`aws_s3_bucket_cors_configuration.website`、`aws_s3_bucket_policy.website`、`aws_s3_bucket_public_access_block.website`、`aws_s3_object.index_html`、`aws_s3_object.config_js`、`aws_s3_object.frontend`（2個）
+    - 利用者の認証（Cognito・3個）：`aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed[0]`
+    - API の入口（API Gateway・17個）：`aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_resource.chat`、`aws_api_gateway_authorizer.cognito`、`aws_api_gateway_method.chat_post`、`aws_api_gateway_integration.chat_post`、`aws_api_gateway_deployment.chatbot`、`aws_api_gateway_stage.prod`、CORS 用の `options` の method・integration・method_response・integration_response（各2個）、`aws_api_gateway_gateway_response.cors`（2個）
+    - アプリの処理（Lambda・2個）：`aws_lambda_function.chat`、`aws_lambda_permission.api_gateway`
+    - 権限（IAM・3個）：`aws_iam_role.chat_lambda`、`aws_iam_role_policy.chat_lambda_bedrock`（Bedrock を呼ぶ許可）、`aws_iam_role_policy_attachment.chat_lambda_basic`
+    - ログ（CloudWatch Logs・1個）：`aws_cloudwatch_log_group.chat_lambda`
+  - 月額試算：
+    - 前提：利用者100人 × 1日10回 × 20日 ＝ 20,000回／月。1回あたり入力46トークン・出力75トークン（2回目の実測値）。単価は Nova Lite で、100万トークンあたり入力 0.06 ドル・出力 0.24 ドル（2026-12-14 に AWS の料金ページで確認。米国東部（バージニア北部）、地理的クロスリージョン推論、Standard Tier）。
+    - 計算：20,000 ×（46 × 0.06 ＋ 75 × 0.24）÷ 1,000,000 ＝ 20,000 × 20.76 ÷ 1,000,000 ＝ 約0.42ドル／月
+    - 補足：短い挨拶での実測値をもとにした推論費用のみの試算です。会話が続くと履歴の分だけ入力トークンが増えます。Lambda・API Gateway・CloudFront・S3・CloudWatch Logs の費用は含めていません。
 - AI ツールを使った箇所と、自分で確かめた範囲：
+  - AI ツール（Claude）を使った箇所：手順とエラーメッセージの意味の確認、ログの読み方の説明、月額試算の計算の確認、この記録の文章の下書き。
+  - 自分で確かめた範囲：コマンドの実行、plan と apply の最後の行の確認、画面でのログインと質問、応答時間の計測、`curl` で 401 が返ることの確認、ログの取得。
 - 気づき・疑問：
-
 ### 実装 の記録
 - 変更したところと理由：
   terraform.tfvars の model_id を us.amazon.nova-lite-v1:0 から us.amazon.nova-micro-v1:0 に変えた（1か所）。
