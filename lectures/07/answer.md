@@ -84,8 +84,8 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：実装
-- やったこと：演習の STEP 1〜5 を行い、Terraform で初回デプロイをして、公開 URL でログイン・質問・ログを確かめました。ログイン前の API 呼び出しが 401 になることも確かめました。実装では、モデルを Nova Lite から Nova Micro に変えて差分を読み、再デプロイして結果を比べたあと、元に戻しました。
+- どこまで進んだか：発展1
+- やったこと：演習の STEP 1〜5 を行い、Terraform で初回デプロイをして、公開 URL でログイン・質問・ログを確かめました。ログイン前の API 呼び出しが 401 になることも確かめました。実装では、モデルを Nova Lite から Nova Micro に変えて差分を読み、再デプロイして結果を比べたあと、元に戻しました。発展1では、LLM の接続先を Bedrock（Nova）から Gemini API に変え、動作をログで確かめたあと、元に戻しました。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
   - 動作：2026-12-07 06:46〜06:47（UTC）に2回質問しました。使ったモデルは `us.amazon.nova-lite-v1:0` です。トークン数は、1回目が入力3・出力31、2回目が入力46・出力75でした。Lambda の実行時間は、1回目が4,830.44 ms（Init Duration 335.87 ms）、2回目が969.55 msでした。1回目は共有の Bedrock のロールへ切り替えています。
   - 公開範囲：画面の URL は、知っていれば誰でもログイン画面を表示できます。ログインできるのは `allowed_emails` に書いたアドレスだけで、画面からのサインアップはできません。API は Cognito のトークンが必要で、ログインしないと質問を送っても 401 が返り、Lambda は呼ばれません。
@@ -161,12 +161,33 @@
 
 <!-- 発展1 まで進んだら書きます。API キーは書きません。 -->
 
-- 接続先と、使ったモデル：
-- API の仕様（認証・リクエストとレスポンスの形）：
-- API キーの渡し方：
+- 接続先と、使ったモデル：Gemini API（`https://generativelanguage.googleapis.com/v1beta/models/<モデル>:generateContent`）。モデルは `gemini-3.5-flash-lite` で、環境変数 `MODEL_ID`（`terraform.tfvars` の `model_id`）で渡しました。
+- API の仕様（認証・リクエストとレスポンスの形）：先に Codespaces から `curl` で 1 リクエストを送り、形を確かめました。
+  - 認証：ヘッダー `x-goog-api-key` に API キーを入れます（Bedrock は Lambda の実行ロールで認証）。
+  - リクエスト：会話の履歴は `contents`、役割は `user`・`model`、発言の本文は `"parts": [{"text": ...}]`、生成の設定は `generationConfig`（`maxOutputTokens` など）。Bedrock（Nova）では `messages`、`user`・`assistant`、`"content": [{"text": ...}]`、`inferenceConfig` でした。画面とやりとりする履歴の役割は `assistant` のままにし、Gemini に送るときだけ `model` に変えています。
+  - レスポンス：回答は `candidates[0].content.parts[0].text`、トークン数は `usageMetadata`（`promptTokenCount`・`candidatesTokenCount`）。Bedrock（Nova）では `output.message.content[0].text` と `usage` でした。`parts` には `thoughtSignature` という項目も入っていたので、`text` だけを取り出すようにしました。
+  - HTTP の呼び出しは、標準ライブラリの `urllib.request` で書きました（Lambda には `index.py` だけをアップロードしているため）。
+- API キーの渡し方：AWS CLI で Secrets Manager に保存しました（`aws secretsmanager create-secret --name simplechat/gemini-api-key ...`）。Terraform では `data "aws_secretsmanager_secret"` で名前から ARN だけを読み、Lambda の実行ロールにこのシークレットだけを対象にした `secretsmanager:GetSecretValue` の権限を付け、ARN を環境変数 `GEMINI_SECRET_ARN` で渡しました。キーの値は Terraform の変数・state・コード・Git のどこにも入れていません。Lambda では初回だけ読み出し、グローバル変数に入れて使い回します。
 - 観測した失敗と、その原因・修正の根拠：
+  - わざと間違った API キーで `curl` を送ると、HTTP 400 が返りました。宿題の表では認証の失敗は 401・403 とされており、第7回の演習で API Gateway にログインなしで送ったときは 401 でした。同じ「認証の失敗」でも、接続先によって返る番号が違うと分かりました。番号だけで原因を決めず、エラーの本文まで読む必要があると考え、Lambda では HTTP エラーの番号と本文の先頭をログに書くようにしました（API キーは本文に含まれません）。
+  - 再デプロイ後の Lambda では、2 回の質問でエラーは出ませんでした（429 や timeout は観測していません）。
 - 動作の結果（Lambda のログなど）：
-- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：
+  - plan と apply：`Apply complete! Resources: 1 added, 1 changed, 0 destroyed.`（追加は Secrets Manager を読む権限、変更は `aws_lambda_function.chat`）。
+  - 画面から、演習と同じ 2 つの質問（「こんにちは」「いい天気だね」）を送りました。ログは次のとおりです（`thoughtSignature` の値と回答の本文は省略しています）。
+
+```text
+2026-12-14T05:32:40.164000+00:00 Using model: gemini-3.5-flash-lite
+2026-12-14T05:32:41.537000+00:00 Gemini response: {"candidates": [{"content": {"parts": [{"text": "こんにちは！何かお手伝いできることはありますか？", "thoughtSignature": "（省略）"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 2, "candidatesTokenCount": 11, "totalTokenCount": 13, ...}, "modelVersion": "gemini-3.5-flash-lite", ...}
+2026-12-14T05:32:41.546000+00:00 REPORT RequestId: 44448700-bbd2-4e51-8f63-02078167a8ea  Duration: 3212.18 ms  Billed Duration: 3560 ms  Memory Size: 128 MB  Max Memory Used: 92 MB  Init Duration: 347.61 ms
+2026-12-14T05:32:46.983000+00:00 Using model: gemini-3.5-flash-lite
+2026-12-14T05:32:47.496000+00:00 Gemini response: {"candidates": [{"content": {"parts": [{"text": "（省略）", "thoughtSignature": "（省略）"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 19, "candidatesTokenCount": 42, "totalTokenCount": 61, ...}, "modelVersion": "gemini-3.5-flash-lite", ...}
+2026-12-14T05:32:47.498000+00:00 REPORT RequestId: a6446bad-f2d8-41a3-bcc2-7fee9ebb14c3  Duration: 515.82 ms  Billed Duration: 516 ms  Memory Size: 128 MB  Max Memory Used: 92 MB
+```
+
+  - 演習（Nova Lite）との比較：Lambda の実行時間は、1 回目が 4,830 ms → 3,212 ms、2 回目が 970 ms → 516 ms でした。演習の 1 回目にあった共有の Bedrock への切り替え（`Switching` の行）は、今回は出ていません。トークン数は、1 回目が入力 2・出力 11、2 回目が入力 19・出力 42 で、2 回目の入力に 1 回目のやりとりが含まれていること（履歴の積み上がり）は、接続先を変えても同じでした。
+  - 気づき：1 回目は、開始から `Using model:` の行までに約 1.8 秒かかっていました。Gemini を呼ぶ前の時間なので、使わなくなった Bedrock のクライアントの準備が残っていることが原因として考えられます（確かめてはいません）。接続先を変えたら、使わない準備や権限も外すと、起動が速くなり、権限も小さくできると考えました。
+- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：`index.py` と `lambda.tf` を発展1 の前のコミットの内容に戻し（`git restore --source=HEAD~1`）、`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` に書き直しました。plan は `Plan: 0 to add, 1 to change, 1 to destroy.`（変更は `aws_lambda_function.chat`、削除は Secrets Manager を読む権限）で、想定どおりだったので apply しました。画面から質問すると回答が返り、ログは `Using model: us.amazon.nova-lite-v1:0` でした。Secrets Manager のシークレットは Terraform の管理外なので残っており、片付けのときに削除します。
+- AI ツールを使った箇所と、自分で確かめた範囲：`index.py` と `lambda.tf` の書き換えは、Claude が作ったスクリプトで行いました。`curl` での確認、シークレットの作成、plan の数の確認と apply、画面での質問、ログの取得、元に戻す操作は自分で行いました。
 
 ### 発展2 の記録
 
